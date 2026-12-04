@@ -90,9 +90,8 @@ async function bootstrapAdmin(sql: Awaited<ReturnType<typeof db>>) {
   // the password is only changed from inside the app.
   const [existing] = await sql<UserRow[]>`SELECT * FROM users WHERE email = ${email}`;
   if (existing && existing.role === "admin" && !existing.last_login) {
-    if (!verifyPassword(pw, existing.password_hash)) {
-      await sql`UPDATE users SET password_hash = ${hashPassword(pw)}, failed_logins = 0, locked_until = NULL, active = true WHERE id = ${existing.id}`;
-    }
+    const hash = verifyPassword(pw, existing.password_hash) ? existing.password_hash : hashPassword(pw);
+    await sql`UPDATE users SET password_hash = ${hash}, failed_logins = 0, locked_until = NULL, active = true WHERE id = ${existing.id}`;
     return;
   }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM users WHERE role = 'admin'`;
