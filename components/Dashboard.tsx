@@ -39,7 +39,7 @@ function flag(t: Task, today: string): { text: string; cls: string } {
   return { text: `On track · ${d}d`, cls: "f-ontrack" };
 }
 
-export default function Dashboard({ me, categories }: { me: Me; categories: string[] }) {
+export default function Dashboard({ me, categories, closePeriod }: { me: Me; categories: string[]; closePeriod?: string }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [today, setToday] = useState(new Date().toISOString().slice(0, 10));
@@ -170,7 +170,12 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
     URL.revokeObjectURL(url);
   }
 
-  const monthLabel = new Date(today + "T00:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  // Month-end close is worked in the following month: in December we close November.
+  const prevMonth = (() => {
+    const d = new Date(today + "T00:00:00Z");
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  })();
+  const monthLabel = closePeriod || prevMonth;
 
   return (
     <div className="page wide">

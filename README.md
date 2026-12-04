@@ -14,14 +14,14 @@ A simple shared to-do list for the finance team. It works on the web and in Slac
 4. In the table, change a task's **Priority** or **Status** with its dropdown. Click a task's name to edit anything else or to see its history.
 5. Use the tabs to switch between **Pending**, **Overdue**, **Done** and **All**. You can also filter by owner, section, priority or search, and use **Download for Excel** to export the tracker.
 
-**Your December checklist is already included.** The first time the app runs on an empty database, it loads the 26 tasks from `data/december-2026-close-checklist.tsv`, along with their priorities. This happens only once, and never on top of existing tasks. To start with an empty tracker instead, set `SEED_CHECKLIST=false`.
+**Your November close checklist is already included.** The first time the app runs on an empty database, it loads the 26 tasks from `data/november-2026-close-checklist.tsv`, along with their priorities. This happens only once, and never on top of existing tasks. To start with an empty tracker instead, set `SEED_CHECKLIST=false`.
 
 **Bringing in your checklist (and next month's)**
 1. Click **Import from Excel** (top right).
 2. In your Excel or Google Sheet, select the rows **with the header row** and copy them.
 3. Paste, click **Next: check tasks**, look over the preview, then click **Import**.
 
-The importer reads these columns: Section, Schedule / Task, Owner, Due Date (such as `12-Dec-26`), Priority (High / Medium / Low; if blank, Medium), Status, Completed On, Reviewer and Remarks. It ignores *Days Left* and *Flag* because the tracker works those out itself. If you paste the same rows twice, the duplicates are skipped. The December checklist is saved in `data/december-2026-close-checklist.tsv`.
+The importer reads these columns: Section, Schedule / Task, Owner, Due Date (such as `12-Dec-26`), Priority (High / Medium / Low; if blank, Medium), Status, Completed On, Reviewer and Remarks. It ignores *Days Left* and *Flag* because the tracker works those out itself. If you paste the same rows twice, the duplicates are skipped. The November close checklist is saved in `data/november-2026-close-checklist.tsv`.
 
 Owners are matched to Slack accounts by first name. Shared rows such as "Avinash/Gokul/Shrineedhi" show up under each of those people.
 
@@ -53,7 +53,7 @@ You need a free **GitHub** account and a free **Vercel** account. Sign up for Ve
    - `ALLOWED_EMAIL_DOMAIN` (recommended): `stablemoney.in`, so only company emails can be added
 5. **Redeploy.** Go to **Deployments → ⋯ → Redeploy**.
 
-Open your Vercel link and sign in with that email and password. Your 26 December tasks are already loaded.
+Open your Vercel link and sign in with that email and password. Your 26 November-close tasks are already loaded.
 
 ### Adding the team (admins)
 There's no public sign-up. Only people you add can sign in.
@@ -115,6 +115,9 @@ Once Slack is connected, tasks @mention their owners.
 
 ## Daily digest schedule
 The schedule is set in `vercel.json`: `"30 3 * * *"`. That is **03:30 UTC (9:00 AM IST), every day**. To skip weekends, change it to `"30 3 * * 1-5"`. Vercel cron times are always in UTC, so convert your local time. For example, 9 AM New York is `0 14 * * 1-5`, or `0 13 * * 1-5` during daylight saving time.
+
+## Close period
+The page title shows which month you're closing. By default that's the previous month, so in December it reads "November 2026 close", because the close is worked in the following month. To show a different period, set `CLOSE_PERIOD` (e.g. `November 2026`) in Vercel and redeploy.
 
 ## Branding
 All branding is in `lib/brand.ts`: company name, team name, monogram and brand colour.
