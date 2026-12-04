@@ -83,8 +83,18 @@ const toUser = (r: UserRow): AppUser => ({ id: r.id, name: r.name, email: r.emai
 /** First admin comes from ADMIN_EMAIL + ADMIN_PASSWORD (only if no admin exists yet). */
 async function bootstrapAdmin(sql: Awaited<ReturnType<typeof db>>) {
   const email = normEmail(process.env.ADMIN_EMAIL ?? "");
-  const pw = process.env.ADMIN_PASSWORD ?? "";
+  const pw = (process.env.ADMIN_PASSWORD ?? "").trim();
   if (!email || !pw) return;
+  // Until the admin has signed in once, ADMIN_PASSWORD stays the source of truth: changing it in
+  // Vercel and redeploying resets the password (and clears any lockout). After the first sign-in,
+  // the password is only changed from inside the app.
+  const [existing] = await sql<UserRow[]>`SELECT * FROM users WHERE email = ${email}`;
+  if (existing && existing.role === "admin" && !existing.last_login) {
+    if (!verifyPassword(pw, existing.password_hash)) {
+      await sql`UPDATE users SET password_hash = ${hashPassword(pw)}, failed_logins = 0, locked_until = NULL, active = true WHERE id = ${existing.id}`;
+    }
+    return;
+  }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM users WHERE role = 'admin'`;
   if (n > 0) return;
   const name = (process.env.ADMIN_NAME || email.split("@")[0]).replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
