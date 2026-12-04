@@ -3,7 +3,7 @@
 display_information:
   name: Stable Money Finance
   description: Month-end close tracker for the Stable Money finance team
-  background_color: "#1d5c4b"
+  background_color: "#2450e5"
 features:
   bot_user:
     display_name: Stable Money Finance

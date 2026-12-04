@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import BrandMark from "./BrandMark";
+import AppShell from "./AppShell";
 import { BRAND } from "@/lib/brand";
 import { ownerNames, type Task } from "./types";
 
@@ -23,7 +23,7 @@ const when = (iso: string | null) => {
   return `${Math.floor(d)} days ago`;
 };
 
-export default function TeamAdmin({ meId }: { meId: number }) {
+export default function TeamAdmin({ meId, meName }: { meId: number; meName: string }) {
   const [team, setTeam] = useState<Member[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -82,26 +82,13 @@ export default function TeamAdmin({ meId }: { meId: number }) {
     : "";
 
   return (
-    <div className="page">
-      <header className="top">
-        <a className="logo" href="/" style={{ textDecoration: "none", color: "inherit" }}>
-          <BrandMark size={32} />
-          <span className="brand-text">
-            <b>{BRAND.company}</b>
-            <span className="brand-sub">{BRAND.team} · {BRAND.product}</span>
-          </span>
-        </a>
-        <div className="top-right">
-          <a className="link" href="/">← Back to tracker</a>
+    <AppShell view="team" me={{ name: meName, role: "admin" }}>
+      <header className="topbar">
+        <div className="tb-title">
+          <h1>Team</h1>
+          <p>Only people listed here can sign in. Members update their own tasks, and admins can do everything.</p>
         </div>
       </header>
-
-      <div className="title-row">
-        <div>
-          <h1>Team</h1>
-          <p className="muted">Only people listed here can sign in. Members can update their own tasks; admins can do everything.</p>
-        </div>
-      </div>
 
       {err && <div className="alert">{err}<button className="link" onClick={() => setErr(null)}>Dismiss</button></div>}
 
@@ -126,7 +113,7 @@ export default function TeamAdmin({ meId }: { meId: number }) {
         </div>
       )}
 
-      <section className="chart-card team-add">
+      <section className="panel team-add">
         <h3>Add a person</h3>
         <form onSubmit={add} className="add-row">
           <label className="field">
@@ -157,7 +144,7 @@ export default function TeamAdmin({ meId }: { meId: number }) {
         <p className="muted small" style={{ margin: "8px 0 0" }}>Use the same first name as on the checklist so their tasks link up automatically.</p>
       </section>
 
-      <section className="tracker-card">
+      <section className="listcard">
         <div className="table-wrap">
           <table className="simple-table team-table">
             <thead>
@@ -208,6 +195,6 @@ export default function TeamAdmin({ meId }: { meId: number }) {
           </table>
         </div>
       </section>
-    </div>
+    </AppShell>
   );
 }

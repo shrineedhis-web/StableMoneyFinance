@@ -12,7 +12,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
     <main className="login">
       <div className="login-card">
         <BrandMark size={56} />
-        <p className="login-kicker">{BRAND.company} · {BRAND.team} team</p>
+        <p className="login-kicker">{BRAND.company} {BRAND.team.toLowerCase()} team</p>
         <h1>{info ? "Set up your account" : "Link expired"}</h1>
         {info ? (
           <SetPasswordForm token={token} name={info.name} email={info.email} />

@@ -9,7 +9,7 @@ export const BRAND = {
   product: "Close Tracker",
   monogram: process.env.NEXT_PUBLIC_BRAND_MONOGRAM || "SM",
   /** Main brand colour (buttons, highlights). Use your brand hex. */
-  accent: process.env.NEXT_PUBLIC_BRAND_ACCENT || "#1d5c4b",
+  accent: process.env.NEXT_PUBLIC_BRAND_ACCENT || "#2450e5",
   logo: process.env.NEXT_PUBLIC_BRAND_LOGO || "/brand/logo.png",
 };
 

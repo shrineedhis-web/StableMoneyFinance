@@ -228,45 +228,13 @@ export default function CloseCharts({
 
   return (
     <section className="charts" aria-label="Month close charts">
-      <div className="chart-card hero-card">
-        <h3>Close progress</h3>
-        <div className="hero">
-          <span className="hero-num">{pct}%</span>
-          <span className="hero-sub">
-            {c.done} of {total} tasks done · <b>{pending} pending</b>
-          </span>
-        </div>
-        <div className="segbar" role="img" aria-label={STATE_ORDER.filter((s) => c[s]).map((s) => `${STATE_LABEL[s]} ${c[s]}`).join(", ")}>
-          {STATE_ORDER.map((s) =>
-            c[s] ? (
-              <span
-                key={s}
-                className={`segbar-part ${s === "not_started" ? "light" : ""}`}
-                style={{ flexGrow: c[s], background: STATE_COLOR[s] }}
-                onMouseMove={(e) => setTip({ x: e.clientX, y: e.clientY, html: <>{STATE_LABEL[s]}: <b>{c[s]}</b> ({Math.round((c[s] / total) * 100)}%)</> })}
-                onMouseLeave={() => setTip(null)}
-              >
-                {c[s] / total >= 0.08 ? c[s] : ""}
-              </span>
-            ) : null
-          )}
-        </div>
-        <Legend states={STATE_ORDER.filter((s) => c[s])} />
-        <div className="stat-row">
-          <Stat label="Overdue" value={c.overdue} tone="late" />
-          <Stat label="Due in next 2 days" value={tasks.filter((t) => t.status !== "done" && t.due_date && t.due_date >= today && t.due_date <= addDays(today, 2)).length} tone="soon" />
-          <Stat label="High priority pending" value={tasks.filter((t) => t.status !== "done" && t.priority === "high").length} tone="high" />
-          <Stat label="No due date" value={tasks.filter((t) => t.status !== "done" && !t.due_date).length} />
-        </div>
-      </div>
-
-      <div className="chart-card">
-        <h3>Close timeline</h3>
+      <div className="chart-card span2">
+        <h3>Due vs done, day by day</h3>
         <Timeline tasks={tasks} today={today} onTip={setTip} />
       </div>
 
       <div className="chart-card">
-        <h3>By section <span className="hint">click to filter</span></h3>
+        <h3>By section <span className="hint">Click a bar to see its tasks</span></h3>
         {bySection.map((s) => (
           <StackBar key={s.name} label={s.name} tasks={s.tasks} today={today} max={maxSection} onTip={setTip} onClick={() => onPickSection(s.name)} />
         ))}
@@ -274,7 +242,7 @@ export default function CloseCharts({
       </div>
 
       <div className="chart-card">
-        <h3>By person <span className="hint">click to filter</span></h3>
+        <h3>By person <span className="hint">Click a bar to see their tasks</span></h3>
         {owners.slice(0, 8).map((o) => (
           <StackBar key={o.name} label={o.name} tasks={o.tasks} today={today} max={maxOwner} onTip={setTip} onClick={() => onPickOwner(o.name)} />
         ))}

@@ -63,7 +63,7 @@ export const STATE_COLOR: Record<State, string> = {
   in_progress: "#257de0",
   stuck: "#f18a59",
   overdue: "#dc3c3d",
-  not_started: "#e4e2da",
+  not_started: "#d5dce5",
 };
 
 export function stateOf(t: Task, today: string): State {
