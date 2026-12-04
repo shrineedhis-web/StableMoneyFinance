@@ -1,0 +1,36 @@
+# Slack app manifest — create the app at https://api.slack.com/apps → "Create New App" → "From a manifest".
+# Replace every  YOUR-APP.vercel.app  with your real Vercel URL first.
+display_information:
+  name: Stable Money Finance
+  description: Month-end close tracker for the Stable Money finance team
+  background_color: "#1d5c4b"
+features:
+  bot_user:
+    display_name: Stable Money Finance
+    always_online: true
+  slash_commands:
+    - command: /task
+      url: https://YOUR-APP.vercel.app/api/slack/commands
+      description: Add, update and list finance tasks
+      usage_hint: "add Bank rec @priya due:fri p:high | done 12 | mine | help"
+      should_escape: true
+oauth_config:
+  redirect_urls:
+    - https://YOUR-APP.vercel.app/api/auth/slack/callback
+  scopes:
+    user:
+      - openid
+      - profile
+      - email
+    bot:
+      - commands
+      - chat:write
+      - chat:write.public
+      - users:read
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: https://YOUR-APP.vercel.app/api/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
