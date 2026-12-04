@@ -94,6 +94,14 @@ async function bootstrapAdmin(sql: Awaited<ReturnType<typeof db>>) {
     await sql`UPDATE users SET password_hash = ${hash}, failed_logins = 0, locked_until = NULL, active = true WHERE id = ${existing.id}`;
     return;
   }
+  if (!existing) {
+    // ADMIN_EMAIL was corrected before anyone signed in as admin: move that unused admin account to the new email
+    const [unused] = await sql<UserRow[]>`SELECT * FROM users WHERE role = 'admin' AND last_login IS NULL ORDER BY id LIMIT 1`;
+    if (unused) {
+      await sql`UPDATE users SET email = ${email}, password_hash = ${hashPassword(pw)}, failed_logins = 0, locked_until = NULL, active = true WHERE id = ${unused.id}`;
+      return;
+    }
+  }
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM users WHERE role = 'admin'`;
   if (n > 0) return;
   const name = (process.env.ADMIN_NAME || email.split("@")[0]).replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
