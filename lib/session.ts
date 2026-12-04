@@ -1,7 +1,7 @@
 // Signed-cookie sessions using Web Crypto so it works in middleware (edge) and route handlers (node).
 
 export const SESSION_COOKIE = "ft_session";
-export type Session = { uid: string; name: string; team: string; exp: number };
+export type Session = { uid: string; name: string; team: string; exp: number; sv?: number };
 
 const enc = new TextEncoder();
 

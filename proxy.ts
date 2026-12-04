@@ -1,16 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, authDisabled, readSession } from "@/lib/session";
 
-// Everything requires a Slack sign-in except login, the Slack webhooks (signed by Slack)
-// and the cron endpoint (protected by CRON_SECRET).
-const PUBLIC = [/^\/login/, /^\/api\/auth\//, /^\/api\/slack\//, /^\/api\/cron\//, /^\/_next\//, /^\/favicon/];
+// Pages anyone can open: sign-in, invite links, and the webhooks (Slack signs its requests; cron uses CRON_SECRET).
+// Everything else needs a valid session; API routes also re-check the account in the database.
+const PUBLIC = [/^\/login/, /^\/invite\//, /^\/api\/auth\/(login|invite|logout)/, /^\/api\/slack\//, /^\/api\/cron\//, /^\/_next\//, /^\/favicon/, /^\/icon/, /^\/brand\//];
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some((r) => r.test(pathname)) || authDisabled()) return NextResponse.next();
   const session = await readSession(req.cookies.get(SESSION_COOKIE)?.value);
   if (session) return NextResponse.next();
-  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";

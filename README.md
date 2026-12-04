@@ -29,7 +29,7 @@ Owners are matched to Slack accounts by first name. Shared rows such as "Avinash
 | Type this | What happens |
 |---|---|
 | `/task` | Opens a short form to add a task |
-| `/task add Pay vendor invoices due:fri` | Adds a task for you (add `@name` to give it to someone else) |
+| `/task add Pay vendor invoices due:fri` | Adds a task for you (admins can add `@name` to give it to someone else) |
 | `/task done 12` | Marks task 12 as done |
 | `/task mine` | Shows your tasks |
 | `/task help` | Shows everything else |
@@ -46,12 +46,35 @@ You need a free **GitHub** account and a free **Vercel** account. Sign up for Ve
 1. **Upload the code to GitHub.** On github.com, click **New repository**, name it `finance-close-tracker`, and choose **Private**. Click **uploading an existing file**, drag in everything inside this folder, and click **Commit changes**.
 2. **Import it into Vercel.** On vercel.com, click **Add New → Project**, choose the `finance-close-tracker` repository, and click **Deploy**. The site shows an error until the database is added in the next step. That's expected.
 3. **Add the database.** In the project, open **Storage → Create Database → Neon (Postgres)**, then **Connect** it to the project. This fills in `DATABASE_URL` for you.
-4. **Choose a team code.** Go to **Settings → Environment Variables**, add `TEAM_CODE` with any word your team will use (for example `close2026`), and click **Save**.
+4. **Set the first admin (you).** Go to **Settings → Environment Variables** and add:
+   - `ADMIN_EMAIL`: your work email, for example `shrineedhi@stablemoney.in`
+   - `ADMIN_PASSWORD`: a temporary password; change it after you first sign in
+   - `ADMIN_NAME`: your first name as it appears on the checklist, for example `Shrineedhi`
+   - `ALLOWED_EMAIL_DOMAIN` (recommended): `stablemoney.in`, so only company emails can be added
 5. **Redeploy.** Go to **Deployments → ⋯ → Redeploy**.
 
-Open your Vercel link (for example `https://finance-close-tracker.vercel.app`). Your 26 December tasks are already loaded.
+Open your Vercel link and sign in with that email and password. Your 26 December tasks are already loaded.
 
-**How teammates sign in:** share the link and the team code. They enter the code, pick their name from the list, and they're in. They stay signed in on that device for 90 days. If someone isn't on the list, they choose "I'm not on the list…" and type their name. To lock everyone out, change `TEAM_CODE` and redeploy.
+### Adding the team (admins)
+There's no public sign-up. Only people you add can sign in.
+1. Click **Team** (top right), enter the person's **name** (use the same first name as on the checklist, e.g. *Gokul*) and **work email**, and click **Add & get link**.
+2. Click **Copy message** and send it to them on Slack. The link works once and expires in 7 days.
+3. They open it, choose their own password, and they're in.
+
+The Team page also lets you **reset a password** (sends a new link and signs them out everywhere), **remove access** (takes effect immediately; their tasks stay), or make someone an admin.
+
+### Who can change what
+| | Admin | Task owner | Task reviewer | Everyone else |
+|---|---|---|---|---|
+| View all tasks and charts | ✓ | ✓ | ✓ | ✓ |
+| Update status and remarks | ✓ | ✓ (own tasks) | ✓ (tasks they review) | 🔒 |
+| Change title, due date, priority, section or reviewer | ✓ | ✓ (own tasks) | 🔒 | 🔒 |
+| Add a task | ✓ (for anyone) | ✓ (for themselves) | | |
+| Reassign owner, delete, import, manage team | ✓ | 🔒 | 🔒 | 🔒 |
+
+The same rules apply in Slack. A Slack user is matched to their tracker account by email, so add people with the same email they use in Slack. Slack users without an account can only view tasks.
+
+**Security:** passwords are stored hashed (scrypt), never in plain text. After 5 wrong passwords an account locks for 15 minutes. Sign-ins last 30 days, and removing someone or resetting their password signs them out straight away.
 
 ### Part B: Slack (optional; adds `/task` and the daily 9 AM pending list)
 1. Open `slack-app-manifest.yml` and replace every `YOUR-APP.vercel.app` with your Vercel address.
@@ -66,9 +89,7 @@ Open your Vercel link (for example `https://finance-close-tracker.vercel.app`). 
 | `SLACK_CHANNEL_ID` | In Slack, right-click the channel → **View channel details**. The ID (`C…`) is at the bottom |
 | `CRON_SECRET` | Any long random text. It protects the daily message |
 
-Once Slack is connected, the sign-in list shows everyone in your Slack workspace, and tasks @mention their owners.
-
-*Optional:* to also allow "Sign in with Slack", add `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_TEAM_ID`. Get them from Slack app → Basic Information; the team ID starts with T. The sign-in page then shows both options.
+Once Slack is connected, tasks @mention their owners.
 
 **Costs:** the tracker fits within Vercel's and Neon's free plans for a team this size. The daily Slack message uses Vercel's cron, which the free plan allows once a day.
 
@@ -103,7 +124,7 @@ All branding is in `lib/brand.ts`: company name, team name, monogram and brand c
 
 ## Local development
 ```bash
-cp .env.example .env.local   # fill in DATABASE_URL; set AUTH_DISABLED=true to skip Slack login locally
+cp .env.example .env.local   # fill in DATABASE_URL + ADMIN_EMAIL/ADMIN_PASSWORD
 npm install
 npm run dev
 ```
@@ -117,7 +138,10 @@ app/api/tasks…                     task API used by the dashboard
 app/api/slack/commands             /task slash command
 app/api/slack/interactions         "Done" buttons + new-task form
 app/api/cron/daily-digest          daily summary (Vercel Cron)
-app/api/auth/slack…                Sign in with Slack
+app/api/auth/…                     sign in, invite links, change password
+app/team + app/api/users            Team page (admins): add people, reset, remove
+lib/users.ts                       accounts, password hashing, lockout, invites
+lib/permissions.ts                 who can change what (used by web and Slack)
 lib/tasks.ts                       create/update/delete + audit log + channel notifications
 lib/digest.ts                      daily summary content
 lib/commands.ts                    slash-command parser

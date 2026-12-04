@@ -1,7 +1,11 @@
 import { CATEGORIES, PRIORITIES, type Priority, type Task } from "./db";
 import { parseDue, today } from "./dates";
 import { appUrl, escape, memberName, slackApi, statusLabel, taskLine } from "./slack";
-import { createTask, deleteTask, getTask, isOwner, listTasks, updateTask, ValidationError, type Actor } from "./tasks";
+import { createTask, deleteTask, getTask, isOwner, listTasks, updateTask, ValidationError, type Actor, type TaskInput } from "./tasks";
+import { ForbiddenError, checkAdmin, checkDelete, checkUpdate, prepareCreate } from "./permissions";
+import type { AppUser } from "./users";
+
+export const NOT_REGISTERED = "You don't have a tracker account yet, so you can only view tasks. Ask your finance admin to add you (use the same email as your Slack account).";
 import { sendDigest } from "./digest";
 import { seedOnce } from "./seed";
 import { BRAND_NAME } from "./brand";
@@ -103,8 +107,21 @@ function listReply(title: string, tasks: Task[], empty: string): Reply {
   ]);
 }
 
-export async function runCommand(text: string, user: Actor, triggerId?: string): Promise<Reply | null> {
+export async function runCommand(text: string, user: Actor, triggerId?: string, appUser: AppUser | null = null): Promise<Reply | null> {
   await seedOnce();
+  // every change goes through the same permission rules as the website
+  const upd = async (id: number, patch: TaskInput, _u?: unknown, _s?: unknown) => {
+    if (!appUser) throw new ForbiddenError(NOT_REGISTERED);
+    const task = await getTask(id);
+    if (!task) throw new ValidationError(`Task #${id} not found`);
+    checkUpdate(appUser, task, patch);
+    return updateTask(id, patch, user, "slack");
+  };
+  const guardCreate = (input: TaskInput) => {
+    if (!appUser) throw new ForbiddenError(NOT_REGISTERED);
+    const out = prepareCreate(appUser, input);
+    return appUser.role === "admin" ? out : { ...out, owner_id: user.id ?? null, owner_name: appUser.name };
+  };
   const trimmed = text.trim();
   if (!trimmed) {
     if (triggerId) {
@@ -128,7 +145,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
     case "create": {
       const input = await parseAdd(argText, user);
       if (!input.title) throw new ValidationError("Give the task a title, e.g. `/task add Post Nov accruals due:fri`.");
-      const t = await createTask(input, user, "slack");
+      const t = await createTask(guardCreate(input), user, "slack");
       return reply(`Added #${t.id}`, [{ type: "section", text: { type: "mrkdwn", text: `✅ Added\n${taskLine(t, base)}` } }]);
     }
 
@@ -138,7 +155,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
     case "finish": {
       const done: string[] = [];
       for (const id of ids(args)) {
-        const t = await updateTask(id, { status: "done" }, user, "slack");
+        const t = await upd(id, { status: "done" }, user, "slack");
         done.push(`#${t.id} ${escape(t.title)}`);
       }
       return reply(`✅ Marked done: ${done.join(", ")}`);
@@ -147,14 +164,14 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
     case "start":
     case "wip":
     case "doing": {
-      const t = await updateTask(ids(args)[0], { status: "in_progress" }, user, "slack");
+      const t = await upd(ids(args)[0], { status: "in_progress" }, user, "slack");
       return reply(`▶️ #${t.id} ${escape(t.title)} is now In progress`);
     }
 
     case "reopen":
     case "todo":
     case "undo": {
-      const t = await updateTask(ids(args)[0], { status: "todo" }, user, "slack");
+      const t = await upd(ids(args)[0], { status: "todo" }, user, "slack");
       return reply(`↩️ #${t.id} ${escape(t.title)} reopened`);
     }
 
@@ -167,7 +184,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
       const before = await getTask(id);
       if (!before) throw new ValidationError(`Task #${id} not found`);
       const notes = reason ? [before.notes, `Stuck (${base}, ${user.name}): ${reason}`].filter(Boolean).join("\n") : undefined;
-      const t = await updateTask(id, { status: "blocked", ...(notes ? { notes } : {}) }, user, "slack");
+      const t = await upd(id, { status: "blocked", ...(notes ? { notes } : {}) }, user, "slack");
       return reply(`⛔ #${t.id} ${escape(t.title)} marked stuck${reason ? ` — ${escape(reason)}` : ""}`);
     }
 
@@ -176,7 +193,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
       const [id] = ids(args.slice(0, 1));
       const owner = await ownerFrom(args[1] ?? "", user);
       if (!owner) throw new ValidationError("Assign to whom? e.g. `/task assign 12 @priya` or `/task assign 12 me`.");
-      const t = await updateTask(id, owner, user, "slack");
+      const t = await upd(id, owner, user, "slack");
       return reply(`👤 #${t.id} ${escape(t.title)} → ${t.owner_id ? `<@${t.owner_id}>` : "unassigned"}`);
     }
 
@@ -186,7 +203,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
       const d = /^(none|clear)$/i.test(raw) ? null : parseDue(raw);
       if (d === null && !/^(none|clear)$/i.test(raw))
         throw new ValidationError(`Couldn't understand "${raw}". Try today, fri, +3, eom, 10-dec or 2026-12-10.`);
-      const t = await updateTask(id, { due_date: d }, user, "slack");
+      const t = await upd(id, { due_date: d }, user, "slack");
       return reply(`📅 #${t.id} ${escape(t.title)} — ${t.due_date ? `due ${t.due_date}` : "due date cleared"}`);
     }
 
@@ -195,7 +212,7 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
       const [id] = ids(args.slice(0, 1));
       const p = resolvePriority(args[1] ?? "");
       if (!p) throw new ValidationError("Priority must be high, medium or low.");
-      const t = await updateTask(id, { priority: p }, user, "slack");
+      const t = await upd(id, { priority: p }, user, "slack");
       return reply(`#${t.id} priority → ${t.priority}`);
     }
 
@@ -206,14 +223,14 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
       if (!note) throw new ValidationError("Add some text, e.g. `/task note 12 waiting on bank statement`.");
       const before = await getTask(id);
       if (!before) throw new ValidationError(`Task #${id} not found`);
-      const t = await updateTask(id, { notes: [before.notes, `${base} ${user.name}: ${note}`].filter(Boolean).join("\n") }, user, "slack");
+      const t = await upd(id, { notes: [before.notes, `${base} ${user.name}: ${note}`].filter(Boolean).join("\n") }, user, "slack");
       return reply(`📝 Note added to #${t.id}`);
     }
 
     case "rename":
     case "title": {
       const [id] = ids(args.slice(0, 1));
-      const t = await updateTask(id, { title: args.slice(1).join(" ") }, user, "slack");
+      const t = await upd(id, { title: args.slice(1).join(" ") }, user, "slack");
       return reply(`✏️ #${t.id} renamed to ${escape(t.title)}`);
     }
 
@@ -258,6 +275,8 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
 
     case "digest":
     case "summary": {
+      if (!appUser) throw new ForbiddenError(NOT_REGISTERED);
+      checkAdmin(appUser);
       const r = await sendDigest();
       return reply(r.ok ? "📋 Posted the pending-tasks list to the channel." : `Couldn't post the summary: ${r.error}`);
     }
@@ -265,6 +284,8 @@ export async function runCommand(text: string, user: Actor, triggerId?: string):
     case "delete":
     case "remove": {
       const [id] = ids(args);
+      if (!appUser) throw new ForbiddenError(NOT_REGISTERED);
+      checkDelete(appUser);
       await deleteTask(id, user);
       return reply(`🗑️ Deleted #${id}`);
     }

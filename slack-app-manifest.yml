@@ -15,18 +15,13 @@ features:
       usage_hint: "add Bank rec @priya due:fri p:high | done 12 | mine | help"
       should_escape: true
 oauth_config:
-  redirect_urls:
-    - https://YOUR-APP.vercel.app/api/auth/slack/callback
   scopes:
-    user:
-      - openid
-      - profile
-      - email
     bot:
       - commands
       - chat:write
       - chat:write.public
       - users:read
+      - users:read.email
 settings:
   interactivity:
     is_enabled: true

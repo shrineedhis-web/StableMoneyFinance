@@ -6,10 +6,12 @@ import BrandMark from "./BrandMark";
 import { BRAND } from "@/lib/brand";
 import ImportSheet from "./ImportSheet";
 import TaskForm, { peopleList } from "./TaskForm";
+import ChangePassword from "./ChangePassword";
 import {
   PRIORITY_LABEL,
   PRIORITY_RANK,
   STATUS_LABEL,
+  accessTo,
   cap,
   diffDays,
   firstName,
@@ -24,7 +26,7 @@ import {
   type Task,
 } from "./types";
 
-type Tab = "all" | "pending" | "overdue" | "done";
+type Tab = "mine" | "pending" | "overdue" | "done" | "all";
 
 function flag(t: Task, today: string): { text: string; cls: string } {
   if (t.status === "done") return { text: t.completed_at ? `Done ${niceDate(t.completed_at.slice(0, 10))}` : "Done", cls: "f-done" };
@@ -43,13 +45,14 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
   const [today, setToday] = useState(new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useState<Tab>(me.role === "admin" ? "pending" : "mine");
   const [owner, setOwner] = useState("");
   const [section, setSection] = useState("");
   const [priority, setPriority] = useState("");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Task | "new" | null>(null);
   const [importing, setImporting] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -116,12 +119,13 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
   );
   const counts = {
     all: base.length,
+    mine: base.filter((t) => t.status !== "done" && accessTo(me, t) !== null && accessTo(me, t) !== "all").length,
     pending: base.filter((t) => t.status !== "done").length,
     overdue: base.filter(isOverdue).length,
     done: base.filter((t) => t.status === "done").length,
   };
   const rows = base
-    .filter((t) => (tab === "all" ? true : tab === "pending" ? t.status !== "done" : tab === "overdue" ? isOverdue(t) : t.status === "done"))
+    .filter((t) => (tab === "mine" ? t.status !== "done" && (accessTo(me, t) === "owner" || accessTo(me, t) === "reviewer") : tab === "all" ? true : tab === "pending" ? t.status !== "done" : tab === "overdue" ? isOverdue(t) : t.status === "done"))
     .sort(
       (a, b) =>
         categories.indexOf(a.category) - categories.indexOf(b.category) ||
@@ -179,9 +183,12 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
           </span>
         </div>
         <div className="top-right">
-          <button className="link" onClick={() => setImporting(true)}>Import from Excel</button>
+          {me.role === "admin" && <a className="link" href="/team">Team</a>}
+          {me.role === "admin" && <button className="link" onClick={() => setImporting(true)}>Import from Excel</button>}
           <button className="link" onClick={download} disabled={!tasks.length}>Download for Excel</button>
-          <span className="avatar-me" title={me.name}>{firstName(me.name)}</span>
+          <button className="avatar-me" title="Change password" onClick={() => setPwOpen(true)}>
+            {firstName(me.name)}{me.role === "admin" ? " · Admin" : ""}
+          </button>
           <form action="/api/auth/logout" method="post">
             <button className="link" type="submit">Sign out</button>
           </form>
@@ -224,9 +231,9 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
           <section className="tracker-card" ref={tableRef} aria-label="Tracker">
             <div className="tracker-toolbar">
               <div className="tabs" role="tablist">
-                {(["pending", "overdue", "done", "all"] as Tab[]).map((k) => (
+                {(["mine", "pending", "overdue", "done", "all"] as Tab[]).map((k) => (
                   <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "on" : ""} tab-${k}`} onClick={() => setTab(k)}>
-                    {k === "all" ? "All" : cap(k)} <span className="n">{counts[k]}</span>
+                    {k === "all" ? "All" : k === "mine" ? "My tasks" : cap(k)} <span className="n">{counts[k]}</span>
                   </button>
                 ))}
               </div>
@@ -272,6 +279,8 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                   <tbody>
                     {rows.map((t) => {
                       const fl = flag(t, today);
+                      const access = accessTo(me, t);
+                      const lockMsg = `Only ${t.owner_name ? ownerNames(t).join(", ") : "the owner"}${t.reviewer_name ? ` (or reviewer ${t.reviewer_name})` : ""} or an admin can update this`;
                       return (
                         <tr key={t.id} className={`${fl.cls === "f-overdue" ? "row-late" : ""} ${t.status === "done" ? "row-done" : ""}`}>
                           <td className="c-id">{t.id}</td>
@@ -283,16 +292,24 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                           <td className="c-owner">{t.owner_name ? ownerNames(t).join(", ") : <span className="muted">No one</span>}</td>
                           <td className="c-due">{t.due_date ? sheetDate(t.due_date) : <span className="muted">—</span>}</td>
                           <td className="c-pri">
+                            {access === "all" || access === "owner" ? (
                             <select className={`pri-pill p-${t.priority}`} value={t.priority} onChange={(e) => setPriorityOf(t, e.target.value as Priority)} aria-label={`Priority of ${t.title}`}>
                               <option value="high">High</option>
                               <option value="medium">Medium</option>
                               <option value="low">Low</option>
                             </select>
+                            ) : (
+                              <span className={`pri-pill static p-${t.priority}`} title={lockMsg}>{PRIORITY_LABEL[t.priority]}</span>
+                            )}
                           </td>
                           <td className="c-status">
+                            {access ? (
                             <select className={`status-pill s-${t.status}`} value={t.status} onChange={(e) => setStatus(t, e.target.value as Status)} aria-label={`Status of ${t.title}`}>
                               {(Object.keys(STATUS_LABEL) as Status[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                             </select>
+                            ) : (
+                              <span className={`status-pill static s-${t.status}`} title={lockMsg}>🔒 {STATUS_LABEL[t.status]}</span>
+                            )}
                           </td>
                           <td className="c-flag"><span className={`flag ${fl.cls}`}>{fl.text}</span></td>
                         </tr>
@@ -322,6 +339,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
           onSaved={(msg) => { setForm(null); load(); showToast(msg); }}
         />
       )}
+      {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} onDone={() => { setPwOpen(false); showToast("Password changed. Other devices were signed out."); }} />}
       {importing && <ImportSheet onClose={() => setImporting(false)} onDone={(msg) => { setImporting(false); load(); showToast(msg); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>

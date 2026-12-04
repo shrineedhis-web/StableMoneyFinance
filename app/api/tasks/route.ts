@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
-import { handleError } from "@/lib/http";
+import { handleError, unauthorized } from "@/lib/http";
 import { createTask, listTasks, recentEvents } from "@/lib/tasks";
+import { prepareCreate } from "@/lib/permissions";
 import { today } from "@/lib/dates";
 import { seedOnce } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const me = await currentUser();
+  if (!me) return unauthorized();
   try {
     await seedOnce();
     const [tasks, events] = await Promise.all([listTasks(), recentEvents(30)]);
@@ -19,10 +22,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const me = await currentUser();
-  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!me) return unauthorized();
   try {
-    const body = await req.json();
-    const task = await createTask(body, { id: me.uid, name: me.name }, "web");
+    const input = prepareCreate(me, await req.json());
+    const task = await createTask(input, { id: me.slackId ?? undefined, name: me.name }, "web");
     return NextResponse.json({ task }, { status: 201 });
   } catch (e) {
     return handleError(e);

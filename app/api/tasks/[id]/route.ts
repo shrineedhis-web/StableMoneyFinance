@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
-import { handleError } from "@/lib/http";
-import { deleteTask, getTask, taskHistory, updateTask } from "@/lib/tasks";
+import { handleError, unauthorized } from "@/lib/http";
+import { deleteTask, getTask, taskHistory, updateTask, ValidationError } from "@/lib/tasks";
+import { checkDelete, checkUpdate } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const me = await currentUser();
+  if (!me) return unauthorized();
   try {
     const { id } = await params;
     const task = await getTask(Number(id));
@@ -18,11 +21,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
-  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!me) return unauthorized();
   try {
     const { id } = await params;
-    const task = await updateTask(Number(id), await req.json(), { id: me.uid, name: me.name }, "web");
-    return NextResponse.json({ task });
+    const task = await getTask(Number(id));
+    if (!task) throw new ValidationError("Task not found");
+    const patch = await req.json();
+    checkUpdate(me, task, patch);
+    const updated = await updateTask(task.id, patch, { id: me.slackId ?? undefined, name: me.name }, "web");
+    return NextResponse.json({ task: updated });
   } catch (e) {
     return handleError(e);
   }
@@ -30,10 +37,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const me = await currentUser();
-  if (!me) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  if (!me) return unauthorized();
   try {
+    checkDelete(me);
     const { id } = await params;
-    await deleteTask(Number(id), { id: me.uid, name: me.name });
+    await deleteTask(Number(id), { id: me.slackId ?? undefined, name: me.name });
     return NextResponse.json({ ok: true });
   } catch (e) {
     return handleError(e);

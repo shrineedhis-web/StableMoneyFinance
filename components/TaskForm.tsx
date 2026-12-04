@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PRIORITY_LABEL, STATUS_LABEL, addDays, type Me, type Member, type Priority, type Status, type Task } from "./types";
+import { PRIORITY_LABEL, STATUS_LABEL, accessTo, addDays, type Me, type Member, type Priority, type Status, type Task } from "./types";
 
 type HistoryItem = { id: number; actor: string; action: string; detail: string | null; created_at: string };
 type Person = { key: string; id: string | null; name: string };
@@ -41,8 +41,10 @@ function PersonSelect({
   id,
   name,
   empty,
+  disabled,
   onChange,
 }: {
+  disabled?: boolean;
   label: string;
   people: Person[];
   id: string;
@@ -55,6 +57,7 @@ function PersonSelect({
     <label className="field">
       <span>{label}</span>
       <select
+        disabled={disabled}
         value={current}
         onChange={(e) => {
           const v = e.target.value;
@@ -95,7 +98,7 @@ export default function TaskForm({
   const [f, setF] = useState({
     title: task?.title ?? "",
     category: task?.category ?? defaultSection,
-    owner_id: task ? task.owner_id ?? "" : me.id,
+    owner_id: task ? task.owner_id ?? "" : me.slackId ?? "",
     owner_name: task ? task.owner_name ?? "" : me.name,
     due_date: task?.due_date ?? "",
     status: (task?.status ?? "todo") as Status,
@@ -108,6 +111,11 @@ export default function TaskForm({
   const [err, setErr] = useState<string | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const access = task ? accessTo(me, task) : me.role === "admin" ? "all" : "owner";
+  const isAdmin = me.role === "admin";
+  const can = (field: string) =>
+    access === "all" || (access === "owner" && field !== "owner") || (access === "reviewer" && (field === "status" || field === "notes"));
+  const readOnly = access === null;
 
   useEffect(() => {
     if (task) fetch(`/api/tasks/${task.id}`).then((r) => r.json()).then((j) => setHistory(j.events ?? [])).catch(() => setHistory([]));
@@ -127,7 +135,7 @@ export default function TaskForm({
     e.preventDefault();
     if (!f.title.trim()) return setErr("Please type the task.");
     setBusy(true);
-    const body = {
+    const full: Record<string, unknown> = {
       title: f.title,
       category: f.category,
       owner_id: f.owner_id || null,
@@ -139,6 +147,9 @@ export default function TaskForm({
       reviewer_name: f.reviewer_name || null,
       notes: f.notes.trim() || null,
     };
+    // only send what this person is allowed to change
+    const fieldOf = (k: string) => (k.startsWith("owner") ? "owner" : k.startsWith("reviewer") ? "reviewer" : k);
+    const body = Object.fromEntries(Object.entries(full).filter(([k]) => can(fieldOf(k)) || (!task && fieldOf(k) !== "owner")));
     const r = await fetch(task ? `/api/tasks/${task.id}` : "/api/tasks", {
       method: task ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -178,29 +189,33 @@ export default function TaskForm({
           <button type="button" className="x" onClick={onClose} aria-label="Close">×</button>
         </div>
         {err && <div className="alert">{err}</div>}
+        {readOnly && (
+          <div className="view-only">🔒 View only. {task?.owner_name ? `${task.owner_name}` : "The owner"}{task?.reviewer_name ? `, reviewer ${task.reviewer_name},` : ""} or an admin can update this task.</div>
+        )}
+        {access === "reviewer" && <div className="view-only">You're the reviewer: you can update the status and remarks.</div>}
 
         <label className="field">
           <span>Task</span>
-          <input className="big" autoFocus={!task} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Bank recon/BRS" />
+          <input className="big" autoFocus={!task} disabled={!can("title")} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Bank recon/BRS" />
         </label>
 
         <div className="row2">
           <label className="field">
             <span>Section</span>
-            <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+            <select disabled={!can("category")} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
               {categories.map((c) => <option key={c}>{c}</option>)}
             </select>
           </label>
-          <PersonSelect label="Owner" people={people} id={f.owner_id} name={f.owner_name} empty="No one yet"
+          <PersonSelect label={isAdmin ? "Owner" : "Owner (admins can reassign)"} disabled={!isAdmin} people={people} id={f.owner_id} name={f.owner_name} empty="No one yet"
             onChange={(id, name) => setF({ ...f, owner_id: id, owner_name: name })} />
         </div>
 
         <div className="field">
           <span>Due date</span>
           <div className="date-row">
-            <input type="date" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} aria-label="Due date" />
+            <input type="date" disabled={!can("due_date")} value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} aria-label="Due date" />
             {quick.map((q) => (
-              <button type="button" key={q.label} className={f.due_date === q.value ? "qd on" : "qd"} onClick={() => setF({ ...f, due_date: q.value })}>
+              <button type="button" key={q.label} disabled={!can("due_date")} className={f.due_date === q.value ? "qd on" : "qd"} onClick={() => setF({ ...f, due_date: q.value })}>
                 {q.label}
               </button>
             ))}
@@ -211,7 +226,7 @@ export default function TaskForm({
           <span>Priority</span>
           <div className="segmented three">
             {(["high", "medium", "low"] as Priority[]).map((p) => (
-              <button type="button" key={p} className={`seg pri-${p} ${f.priority === p ? "on" : ""}`} onClick={() => setF({ ...f, priority: p })}>
+              <button type="button" key={p} disabled={!can("priority")} className={`seg pri-${p} ${f.priority === p ? "on" : ""}`} onClick={() => setF({ ...f, priority: p })}>
                 {PRIORITY_LABEL[p]}
               </button>
             ))}
@@ -222,7 +237,7 @@ export default function TaskForm({
           <span>Status</span>
           <div className="segmented">
             {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
-              <button type="button" key={s} className={`seg seg-${s} ${f.status === s ? "on" : ""}`} onClick={() => setF({ ...f, status: s })}>
+              <button type="button" key={s} disabled={!can("status")} className={`seg seg-${s} ${f.status === s ? "on" : ""}`} onClick={() => setF({ ...f, status: s })}>
                 {STATUS_LABEL[s]}
               </button>
             ))}
@@ -230,14 +245,14 @@ export default function TaskForm({
         </div>
 
         <div className="row2">
-          <PersonSelect label="Reviewer" people={people} id={f.reviewer_id} name={f.reviewer_name} empty="No reviewer"
+          <PersonSelect label="Reviewer" disabled={!can("reviewer")} people={people} id={f.reviewer_id} name={f.reviewer_name} empty="No reviewer"
             onChange={(id, name) => setF({ ...f, reviewer_id: id, reviewer_name: name })} />
           <span />
         </div>
 
         <label className="field">
           <span>Remarks</span>
-          <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Bank statements received, Ujjivan pending" />
+          <textarea rows={2} disabled={!can("notes")} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="e.g. Bank statements received, Ujjivan pending" />
         </label>
 
         {task && history && history.length > 0 && (
@@ -254,7 +269,7 @@ export default function TaskForm({
         )}
 
         <div className="sheet-actions">
-          {task &&
+          {task && isAdmin &&
             (confirmDelete ? (
               <span className="confirm">
                 Delete?{" "}
@@ -265,8 +280,8 @@ export default function TaskForm({
               <button type="button" className="link danger" onClick={() => setConfirmDelete(true)}>Delete</button>
             ))}
           <span style={{ flex: 1 }} />
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" disabled={busy}>{busy ? "Saving…" : task ? "Save" : "Add task"}</button>
+          <button type="button" className="btn" onClick={onClose}>{readOnly ? "Close" : "Cancel"}</button>
+          {!readOnly && <button className="btn primary" disabled={busy}>{busy ? "Saving…" : task ? "Save" : "Add task"}</button>}
         </div>
       </form>
     </div>

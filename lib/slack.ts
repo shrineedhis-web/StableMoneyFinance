@@ -78,6 +78,17 @@ export async function listMembers(): Promise<Member[]> {
   return out;
 }
 
+/** Slack profile email (needs the users:read.email scope) — used to match a Slack user to their tracker account. */
+export async function slackEmail(id: string): Promise<string | null> {
+  if (!process.env.SLACK_BOT_TOKEN) return null;
+  try {
+    const r = await slackApi("users.info", { user: id });
+    return r.ok ? r.user?.profile?.email ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function memberName(id: string, fallback?: string): Promise<string> {
   const m = (await listMembers().catch(() => [])).find((x) => x.id === id);
   return m?.name || fallback || id;

@@ -243,3 +243,28 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.88em
 .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .login-forms small { text-align: center; }
+.center { text-align: center; }
+.welcome { margin: 0; color: var(--ink-2); text-align: center; }
+.hint { font-size: 12px; color: var(--muted); font-weight: 500; }
+.hint.ok { color: var(--good); }
+.view-only { background: #f4f3ee; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--ink-2); }
+.status-pill.static, .pri-pill.static { display: inline-block; cursor: default; }
+.field select:disabled, .field input:disabled, .field textarea:disabled { background: #f6f5f1; color: var(--ink-2); cursor: not-allowed; }
+.seg:disabled, .qd:disabled { cursor: not-allowed; opacity: .55; }
+.seg.on:disabled { opacity: .8; }
+.sheet.narrow { max-width: 420px; }
+button.avatar-me { border: 0; cursor: pointer; }
+.tab.on.tab-mine { background: var(--accent); }
+
+/* ---------- team ---------- */
+.team-add { margin-bottom: 16px; }
+.add-row { display: grid; grid-template-columns: 1fr 1.3fr 1fr auto; gap: 10px; align-items: end; }
+.invite-box { background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, white); border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; display: grid; gap: 10px; font-size: 14px; }
+.invite-row { display: flex; gap: 8px; }
+.invite-row input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; background: #fff; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+.invite-box .link { justify-self: start; }
+.chip-btn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 2px 10px; margin: 0 4px 4px 0; cursor: pointer; font-size: 13px; }
+.chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+.team-table { min-width: 820px; }
+.team-actions { display: flex; gap: 14px; justify-content: flex-end; white-space: nowrap; }
+@media (max-width: 760px) { .add-row { grid-template-columns: 1fr; } }

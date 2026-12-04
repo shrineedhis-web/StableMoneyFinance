@@ -21,7 +21,24 @@ export type Task = {
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 export const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 export type Member = { id: string; name: string };
-export type Me = { id: string; name: string };
+export type Me = { id: string; name: string; role: "admin" | "member"; slackId: string | null };
+
+// Mirrors lib/permissions.ts (the server enforces the same rules).
+const firstLower = (n: string) => n.trim().split(/\s+/)[0].toLowerCase();
+const splitNames = (s: string | null) => (s ?? "").split(/\s*[\/,&+]\s*|\s+and\s+/i).map((x) => x.trim()).filter(Boolean);
+function personMatches(id: string | null, name: string | null, me: Me) {
+  if (id && me.slackId) return id === me.slackId;
+  return splitNames(name).some((n) => firstLower(n) === firstLower(me.name));
+}
+export const ownsTask = (me: Me, t: Task) => personMatches(t.owner_id, t.owner_name, me);
+export const reviewsTask = (me: Me, t: Task) => personMatches(t.reviewer_id, t.reviewer_name, me);
+/** "all" for admins, "owner" (most fields), "reviewer" (status + remarks), or null (read-only). */
+export function accessTo(me: Me, t: Task): "all" | "owner" | "reviewer" | null {
+  if (me.role === "admin") return "all";
+  if (ownsTask(me, t)) return "owner";
+  if (reviewsTask(me, t)) return "reviewer";
+  return null;
+}
 
 export const STATUS_LABEL: Record<Status, string> = {
   todo: "Not started",
