@@ -13,6 +13,8 @@ import {
   PRIORITY_RANK,
   STATUS_LABEL,
   accessTo,
+  periodLabel,
+  shiftPeriod,
   cap,
   diffDays,
   firstName,
@@ -40,13 +42,17 @@ function flag(t: Task, today: string): { text: string; cls: string } {
   return { text: `On track · ${d}d`, cls: "f-ontrack" };
 }
 
-export default function Dashboard({ me, categories, closePeriod }: { me: Me; categories: string[]; closePeriod?: string }) {
+export default function Dashboard({ me, categories }: { me: Me; categories: string[] }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [today, setToday] = useState(new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("pending");
+  const [period, setPeriod] = useState<string>("");
+  const [periods, setPeriods] = useState<string[]>([]);
+  const periodRef = useRef("");
+  const [starting, setStarting] = useState(false);
   const [view, setView] = useState<View>("board");
   const [scope, setScope] = useState<"all" | "mine">(me.role === "admin" ? "all" : "mine");
   useEffect(() => {
@@ -71,12 +77,15 @@ export default function Dashboard({ me, categories, closePeriod }: { me: Me; cat
 
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/tasks", { cache: "no-store" });
+      const r = await fetch(`/api/tasks${periodRef.current ? `?period=${periodRef.current}` : ""}`, { cache: "no-store" });
       if (r.status === 401) return void (window.location.href = "/login");
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setTasks(j.tasks);
       setToday(j.today);
+      setPeriods(j.periods ?? []);
+      setPeriod(j.period);
+      if (!periodRef.current) periodRef.current = j.period;
       setError(null);
     } catch (e: any) {
       setError(e.message || "Couldn't load tasks. Check your connection and refresh.");
@@ -188,12 +197,26 @@ export default function Dashboard({ me, categories, closePeriod }: { me: Me; cat
     URL.revokeObjectURL(url);
   }
 
-  // Month-end close is worked in the following month: in December we close November.
-  const prevMonth = (() => {
-    const d = new Date(today + "T00:00:00Z");
-    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-  })();
-  const monthLabel = closePeriod || prevMonth;
+  // A period is the month being closed ("2026-11"); the close is worked in the month after.
+  const monthLabel = period ? periodLabel(period) : "";
+  const latest = periods[0] ?? period;
+  const nextPeriod = latest ? shiftPeriod(latest, 1) : "";
+  function switchPeriod(p: string) {
+    periodRef.current = p;
+    setPeriod(p);
+    setLoading(true);
+    load();
+  }
+  async function startNext() {
+    if (!window.confirm(`Start the ${periodLabel(nextPeriod)} close now? Every repeating task from ${periodLabel(latest)} will be copied with new due dates.`)) return;
+    setStarting(true);
+    const r = await fetch("/api/periods", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ period: nextPeriod }) });
+    const j = await r.json();
+    setStarting(false);
+    if (!r.ok) return setError(j.error);
+    showToast(`${periodLabel(nextPeriod)} close started: ${j.created} tasks created`);
+    switchPeriod(nextPeriod);
+  }
 
   const weekday = new Date(today + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const scoped = scopedFn;
@@ -206,6 +229,11 @@ export default function Dashboard({ me, categories, closePeriod }: { me: Me; cat
       onAccount={() => setPwOpen(true)}
       extraNav={
         <>
+          {me.role === "admin" && nextPeriod && (
+            <button className="sb-link" onClick={startNext} disabled={starting}>
+              {starting ? "Starting…" : `Start ${periodLabel(nextPeriod).split(" ")[0]} close`}
+            </button>
+          )}
           {me.role === "admin" && <button className="sb-link" onClick={() => setImporting(true)}>Import from Excel</button>}
           <button className="sb-link" onClick={download} disabled={!tasks.length}>Download for Excel</button>
           <button
@@ -222,7 +250,19 @@ export default function Dashboard({ me, categories, closePeriod }: { me: Me; cat
     >
       <header className="topbar">
         <div className="tb-title">
-          <h1>{monthLabel} close</h1>
+          <h1 className="period-title">
+            {periods.length > 1 ? (
+              <label className="period-pick">
+                <select value={period} onChange={(e) => switchPeriod(e.target.value)} aria-label="Close month">
+                  {periods.map((p) => <option key={p} value={p}>{periodLabel(p)} close</option>)}
+                </select>
+                <span aria-hidden>{monthLabel} close</span>
+                <svg viewBox="0 0 20 20" aria-hidden><path d="m5 8 5 5 5-5" /></svg>
+              </label>
+            ) : (
+              <>{monthLabel} close</>
+            )}
+          </h1>
           <p>{weekday}. Slack updates appear here within seconds.</p>
         </div>
         <div className="tb-actions">
@@ -378,13 +418,14 @@ export default function Dashboard({ me, categories, closePeriod }: { me: Me; cat
           people={people}
           categories={categories}
           defaultSection={section || categories[0]}
+          period={period}
           today={today}
           onClose={() => setForm(null)}
           onSaved={(msg) => { setForm(null); load(); showToast(msg); }}
         />
       )}
       {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} onDone={() => { setPwOpen(false); showToast("Password changed. Other devices were signed out."); }} />}
-      {importing && <ImportSheet onClose={() => setImporting(false)} onDone={(msg) => { setImporting(false); load(); showToast(msg); }} />}
+      {importing && <ImportSheet period={period} onClose={() => setImporting(false)} onDone={(msg) => { setImporting(false); load(); showToast(msg); }} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </AppShell>
   );

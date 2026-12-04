@@ -29,7 +29,7 @@ function matches(id: string | null, name: string | null, u: AppUser) {
 export const isOwner = (u: AppUser, t: Pick<Task, "owner_id" | "owner_name">) => matches(t.owner_id, t.owner_name, u);
 export const isReviewer = (u: AppUser, t: Pick<Task, "reviewer_id" | "reviewer_name">) => matches(t.reviewer_id, t.reviewer_name, u);
 
-const OWNER_FIELDS = ["title", "category", "due_date", "priority", "status", "notes", "reviewer_id", "reviewer_name"];
+const OWNER_FIELDS = ["title", "category", "due_date", "priority", "status", "notes", "reviewer_id", "reviewer_name", "recurring"];
 const REVIEWER_FIELDS = ["status", "notes"];
 
 export function allowedFields(u: AppUser, t: Task): "all" | string[] {

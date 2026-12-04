@@ -146,7 +146,7 @@ async function linkPeople(rows: ImportRow[]) {
   }
 }
 
-export async function importRows(rows: ImportRow[], actor: Actor, opts: { announce?: boolean } = {}) {
+export async function importRows(rows: ImportRow[], actor: Actor, opts: { announce?: boolean; period?: string } = {}) {
   await linkPeople(rows);
   const sql = await db();
   let created = 0;
@@ -155,7 +155,8 @@ export async function importRows(rows: ImportRow[], actor: Actor, opts: { announ
     // skip exact duplicates that are still open, so pasting twice is harmless
     const [dupe] = await sql`
       SELECT id FROM tasks WHERE lower(title) = lower(${r.title}) AND category = ${r.category}
-        AND due_date IS NOT DISTINCT FROM ${r.due_date}::date AND status <> 'done'`;
+        AND due_date IS NOT DISTINCT FROM ${r.due_date}::date AND status <> 'done'
+        ${opts.period ? sql`AND period = ${opts.period}` : sql``}`;
     if (dupe) {
       skipped.push(r.title);
       continue;
@@ -172,6 +173,7 @@ export async function importRows(rows: ImportRow[], actor: Actor, opts: { announ
         status: r.status,
         priority: r.priority,
         completed_at: r.completed_at,
+        ...(opts.period ? { period: opts.period } : {}),
         notes: r.notes,
       },
       actor,

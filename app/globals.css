@@ -348,3 +348,15 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
   .hbar { grid-template-columns: 84px 1fr 64px; }
   .hbar-late { display: none; }
 }
+
+/* ---------- close periods ---------- */
+.period-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: var(--r); padding: 0 6px; margin-left: -6px; }
+.period-pick:hover { background: var(--sunken); }
+.period-pick select { position: absolute; inset: 0; opacity: 0; cursor: pointer; height: auto; width: 100%; font-size: 16px; }
+.period-pick svg { width: 18px; height: 18px; fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.check-row input { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); }
+.check-row span { display: grid; gap: 1px; font-weight: 600; font-size: 13.5px; color: var(--ink-2); }
+.check-row small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.card-repeat { width: 13px; height: 13px; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.card-oneoff { color: var(--muted); background: var(--sunken); padding: 0 6px; border-radius: 4px; }

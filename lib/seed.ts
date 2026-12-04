@@ -28,5 +28,5 @@ async function run() {
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM tasks`;
   if (n > 0) return; // team already has tasks, never overwrite
   const { rows } = parseSheet(CHECKLIST_TSV);
-  await importRows(rows, { name: "Checklist setup" }, { announce: false });
+  await importRows(rows, { name: "Checklist setup" }, { announce: false, period: "2026-11" });
 }

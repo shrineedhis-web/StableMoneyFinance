@@ -1,5 +1,6 @@
 import { CATEGORIES, PRIORITIES, STATUSES, db, type Priority, type Status, type Task, type TaskEvent } from "./db";
 import { prettyDate } from "./dates";
+import { currentPeriod } from "./periods";
 import { escape, isSlackId, postToChannel, statusLabel, taskLine } from "./slack";
 
 export type Actor = { id?: string; name: string };
@@ -12,6 +13,8 @@ export type TaskInput = {
   reviewer_name?: string | null;
   status?: Status;
   completed_at?: string | null;
+  period?: string;
+  recurring?: boolean;
   priority?: Priority;
   category?: string;
   due_date?: string | null;
@@ -50,6 +53,11 @@ function clean(input: TaskInput, partial: boolean): TaskInput {
     if (input.due_date && !/^\d{4}-\d{2}-\d{2}$/.test(input.due_date)) throw new ValidationError("Due date must be YYYY-MM-DD");
     out.due_date = input.due_date || null;
   }
+  if (input.recurring !== undefined) out.recurring = !!input.recurring;
+  if (input.period !== undefined) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(input.period))) throw new ValidationError("Close period must look like 2026-11");
+    out.period = String(input.period);
+  }
   return out;
 }
 
@@ -59,6 +67,15 @@ export async function listTasks(opts: { includeDoneDays?: number } = {}): Promis
   return sql<Task[]>`
     SELECT * FROM tasks
     WHERE status <> 'done' OR completed_at > now() - make_interval(days => ${days})
+    ORDER BY (status = 'done'), due_date NULLS LAST,
+             CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, id`;
+}
+
+/** Every task in one month's close (done ones included). */
+export async function listTasksForPeriod(period: string): Promise<Task[]> {
+  const sql = await db();
+  return sql<Task[]>`
+    SELECT * FROM tasks WHERE period = ${period}
     ORDER BY (status = 'done'), due_date NULLS LAST,
              CASE priority WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, id`;
 }
@@ -91,11 +108,13 @@ export async function createTask(
   const sql = await db();
   const [t] = await sql<Task[]>`
     INSERT INTO tasks (title, notes, owner_id, owner_name, reviewer_id, reviewer_name, status, priority, category,
-                       due_date, created_by, source, completed_at)
+                       due_date, created_by, source, completed_at, period, recurring, due_day)
     VALUES (${v.title!}, ${v.notes ?? null}, ${v.owner_id ?? null}, ${v.owner_name ?? null}, ${v.reviewer_id ?? null},
             ${v.reviewer_name ?? null}, ${v.status ?? "todo"}, ${v.priority ?? "medium"}, ${v.category ?? "Other"},
             ${v.due_date ?? null}, ${actor.name}, ${source === "import" ? "web" : source},
-            ${v.status === "done" ? (input.completed_at ? input.completed_at : sql`now()`) : null})
+            ${v.status === "done" ? (input.completed_at ? input.completed_at : sql`now()`) : null},
+            ${v.period ?? (await currentPeriod())}, ${v.recurring ?? true},
+            ${v.due_date ? Number(v.due_date.slice(8, 10)) : null})
     RETURNING *`;
   await sql`INSERT INTO task_events (task_id, actor, action, detail) VALUES (${t.id}, ${actor.name}, 'created', ${source})`;
   if (opts.notify === false) return t;
@@ -133,6 +152,8 @@ export async function updateTask(id: number, input: TaskInput, actor: Actor, sou
       priority = ${v.priority ?? before.priority},
       category = ${v.category ?? before.category},
       due_date = ${v.due_date !== undefined ? v.due_date : before.due_date},
+      due_day = ${v.due_date !== undefined ? (v.due_date ? Number(v.due_date.slice(8, 10)) : null) : before.due_day},
+      recurring = ${v.recurring !== undefined ? v.recurring : before.recurring},
       completed_at = ${completedAt},
       updated_at = now()
     WHERE id = ${id} RETURNING *`;
@@ -159,6 +180,7 @@ export async function updateTask(id: number, input: TaskInput, actor: Actor, sou
     else if (f === "priority") detail = `${before.priority} → ${t.priority}`;
     else if (f === "category") detail = `${before.category} → ${t.category}`;
     else if (f === "notes") detail = "notes edited";
+    else if (f === "recurring") detail = t.recurring ? "repeats monthly" : "doesn't repeat";
     await sql`INSERT INTO task_events (task_id, actor, action, detail)
               VALUES (${id}, ${actor.name}, ${f === "owner_name" || f === "owner_id" ? "owner" : f.startsWith("reviewer") ? "reviewer" : f}, ${`${detail} (${source})`})`;
   }

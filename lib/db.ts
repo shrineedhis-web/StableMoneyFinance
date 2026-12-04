@@ -25,6 +25,12 @@ export type Task = {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  /** Which month's close this task belongs to, "YYYY-MM" (the November close is worked in December). */
+  period: string;
+  /** Copy this task into next month's close. */
+  recurring: boolean;
+  /** Day of the month the task is due, used to set due dates when the task repeats. */
+  due_day: number | null;
 };
 
 export type TaskEvent = {
@@ -82,6 +88,13 @@ CREATE TABLE IF NOT EXISTS tasks (
 CREATE INDEX IF NOT EXISTS tasks_status_due_idx ON tasks (status, due_date);
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reviewer_id TEXT;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reviewer_name TEXT;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS period TEXT;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurring BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS due_day INTEGER;
+-- tasks created before periods existed belong to the close of the month before they were created
+UPDATE tasks SET period = to_char(created_at - interval '1 month', 'YYYY-MM') WHERE period IS NULL;
+UPDATE tasks SET due_day = EXTRACT(DAY FROM due_date)::int WHERE due_day IS NULL AND due_date IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tasks_period_idx ON tasks (period);
 CREATE TABLE IF NOT EXISTS task_events (
   id         SERIAL PRIMARY KEY,
   task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

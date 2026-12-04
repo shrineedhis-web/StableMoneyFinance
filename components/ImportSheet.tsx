@@ -11,7 +11,7 @@ type Preview = {
   warnings: string[];
 };
 
-export default function ImportSheet({ onClose, onDone }: { onClose: () => void; onDone: (msg: string) => void }) {
+export default function ImportSheet({ onClose, onDone, period }: { onClose: () => void; onDone: (msg: string) => void; period?: string }) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export default function ImportSheet({ onClose, onDone }: { onClose: () => void; 
   async function call(isPreview: boolean) {
     setBusy(true);
     setErr(null);
-    const r = await fetch("/api/tasks/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, preview: isPreview }) });
+    const r = await fetch("/api/tasks/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, preview: isPreview, period }) });
     const j = await r.json();
     setBusy(false);
     if (!r.ok) return setErr(j.error);

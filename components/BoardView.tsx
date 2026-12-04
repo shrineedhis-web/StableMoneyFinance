@@ -114,6 +114,7 @@ export default function BoardView({
                       <span className="card-top">
                         <span className="card-sec">{t.category}</span>
                         {t.priority === "high" && t.status !== "done" && <span className="card-pri">High</span>}
+                        {!t.recurring && <span className="card-oneoff" title="Doesn't repeat next month">One-off</span>}
                         {!editable && (
                           <svg className="card-lock" viewBox="0 0 16 16" aria-label="View only">
                             <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />

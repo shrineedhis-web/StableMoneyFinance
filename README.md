@@ -116,8 +116,14 @@ Once Slack is connected, tasks @mention their owners.
 ## Daily digest schedule
 The schedule is set in `vercel.json`: `"30 3 * * *"`. That is **03:30 UTC (9:00 AM IST), every day**. To skip weekends, change it to `"30 3 * * 1-5"`. Vercel cron times are always in UTC, so convert your local time. For example, 9 AM New York is `0 14 * * 1-5`, or `0 13 * * 1-5` during daylight saving time.
 
-## Close period
-The page title shows which month you're closing. By default that's the previous month, so in December it reads "November 2026 close", because the close is worked in the following month. To show a different period, set `CLOSE_PERIOD` (e.g. `November 2026`) in Vercel and redeploy.
+## Monthly close: tasks repeat every month
+Each task belongs to a close month. In December the team works the **November close**, so tasks there are filed under November.
+
+- **Automatic:** on the 1st of every month, the tracker opens the new close (on the 1st of January, the December close) by copying every task marked **Repeats every month** from the previous close. Owners, reviewers, sections and priorities carry over. Due dates keep the same day of the month (3 Dec becomes 3 Jan; the 31st becomes the last day of shorter months). Status resets to Not started and remarks are cleared. Slack gets a "December close has started" message.
+- **Start early:** admins can click **Start <month> close** in the sidebar to open the next close before the 1st.
+- **One-off tasks:** untick **Repeats every month** on a task and it won't be copied. Board cards show a "One-off" tag.
+- **Past months:** click the title (e.g. "December 2026 close ▾") to switch to any earlier close. Nothing is deleted.
+- Unfinished tasks from last month stay in last month's close and still appear in the daily Slack pending list until they're done.
 
 ## Branding
 All branding is in `lib/brand.ts`: company name, team name, monogram and brand colour.

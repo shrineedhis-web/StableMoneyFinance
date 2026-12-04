@@ -82,6 +82,7 @@ export default function TaskForm({
   people,
   categories,
   defaultSection,
+  period,
   today,
   onClose,
   onSaved,
@@ -91,6 +92,7 @@ export default function TaskForm({
   people: Person[];
   categories: string[];
   defaultSection: string;
+  period?: string;
   today: string;
   onClose: () => void;
   onSaved: (msg: string) => void;
@@ -103,6 +105,7 @@ export default function TaskForm({
     due_date: task?.due_date ?? "",
     status: (task?.status ?? "todo") as Status,
     priority: (task?.priority ?? "medium") as Priority,
+    recurring: task ? task.recurring : true,
     reviewer_id: task?.reviewer_id ?? "",
     reviewer_name: task?.reviewer_name ?? "",
     notes: task?.notes ?? "",
@@ -143,12 +146,15 @@ export default function TaskForm({
       due_date: f.due_date || null,
       status: f.status,
       priority: f.priority,
+      recurring: f.recurring,
+      ...(task ? {} : { period }),
       reviewer_id: f.reviewer_id || null,
       reviewer_name: f.reviewer_name || null,
       notes: f.notes.trim() || null,
     };
     // only send what this person is allowed to change
     const fieldOf = (k: string) => (k.startsWith("owner") ? "owner" : k.startsWith("reviewer") ? "reviewer" : k);
+    // period is only sent when creating
     const body = Object.fromEntries(Object.entries(full).filter(([k]) => can(fieldOf(k)) || (!task && fieldOf(k) !== "owner")));
     const r = await fetch(task ? `/api/tasks/${task.id}` : "/api/tasks", {
       method: task ? "PATCH" : "POST",
@@ -171,12 +177,14 @@ export default function TaskForm({
     const d = (h.detail ?? "").replace(/ \((web|slack)\)$/, "");
     const to = (d.split("→ ")[1] ?? d).replace("Doing", "In progress").replace("To do", "Not started").replace("Blocked", "Stuck");
     const via = h.detail?.endsWith("(slack)") || h.detail === "slack" ? " in Slack" : "";
+    if (h.action === "created" && h.detail?.startsWith("repeat")) return `created it automatically (${h.detail})`;
     if (h.action === "created") return `added this task${h.detail === "slack" ? " in Slack" : h.detail === "import" ? " (import)" : ""}`;
     if (h.action === "status") return `set status to ${to}${via}`;
     if (h.action === "owner") return `gave it to ${to}${via}`;
     if (h.action === "reviewer") return `set reviewer to ${to}${via}`;
     if (h.action === "due_date") return `changed due date to ${to}${via}`;
     if (h.action === "notes") return `updated remarks${via}`;
+    if (h.action === "recurring") return `${d.startsWith("repeats") ? "set it to repeat monthly" : "stopped it repeating"}${via}`;
     if (h.action === "priority") return `set priority to ${cap(to)}${via}`;
     return `changed ${h.action.replace("_", " ")}${via}`;
   };
@@ -249,6 +257,14 @@ export default function TaskForm({
             onChange={(id, name) => setF({ ...f, reviewer_id: id, reviewer_name: name })} />
           <span />
         </div>
+
+        <label className="check-row">
+          <input type="checkbox" disabled={!can("recurring")} checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} />
+          <span>
+            Repeats every month
+            <small>Copied into next month&apos;s close with the same owner and due day.</small>
+          </span>
+        </label>
 
         <label className="field">
           <span>Remarks</span>

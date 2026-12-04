@@ -1,20 +1,25 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { handleError, unauthorized } from "@/lib/http";
-import { createTask, listTasks, recentEvents } from "@/lib/tasks";
+import { createTask, listTasksForPeriod, recentEvents } from "@/lib/tasks";
+import { autoStartClose, currentPeriod, listPeriods } from "@/lib/periods";
 import { prepareCreate } from "@/lib/permissions";
 import { today } from "@/lib/dates";
 import { seedOnce } from "@/lib/seed";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   const me = await currentUser();
   if (!me) return unauthorized();
   try {
     await seedOnce();
-    const [tasks, events] = await Promise.all([listTasks(), recentEvents(30)]);
-    return NextResponse.json({ tasks, events, today: today() });
+    await autoStartClose().catch((e) => console.error("auto-start failed", e));
+    const periods = await listPeriods();
+    const asked = new URL(req.url).searchParams.get("period");
+    const period = asked && periods.includes(asked) ? asked : await currentPeriod();
+    const [tasks, events] = await Promise.all([listTasksForPeriod(period), recentEvents(30)]);
+    return NextResponse.json({ tasks, events, today: today(), period, periods });
   } catch (e) {
     return handleError(e);
   }

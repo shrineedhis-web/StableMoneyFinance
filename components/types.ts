@@ -17,7 +17,20 @@ export type Task = {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  period: string;
+  recurring: boolean;
+  due_day: number | null;
 };
+
+/** "2026-11" -> "November 2026" */
+export function periodLabel(p: string) {
+  const [y, m] = p.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+export function shiftPeriod(p: string, n: number) {
+  const [y, m] = p.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+}
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 export const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 export type Member = { id: string; name: string };

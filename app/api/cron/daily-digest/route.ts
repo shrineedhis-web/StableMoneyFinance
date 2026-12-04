@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendDigest } from "@/lib/digest";
+import { autoStartClose } from "@/lib/periods";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
+    await autoStartClose().catch((e) => console.error("auto-start failed", e)); // opens the new month's close on the 1st
     const result = await sendDigest();
     return NextResponse.json(result, { status: result.ok ? 200 : 502 });
   } catch (e: any) {
