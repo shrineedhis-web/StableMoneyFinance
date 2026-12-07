@@ -63,9 +63,9 @@ export async function startPeriod(period: string, actorName: string, opts: { ann
     for (const t of templates) {
       const [row] = await tx`
         INSERT INTO tasks (title, owner_id, owner_name, reviewer_id, reviewer_name, status, priority, category,
-                           due_date, due_day, created_by, source, period, recurring)
+                           due_date, due_day, created_by, source, period, recurring, entity)
         VALUES (${t.title}, ${t.owner_id}, ${t.owner_name}, ${t.reviewer_id}, ${t.reviewer_name}, 'todo', ${t.priority},
-                ${t.category}, ${dueFor(period, t.due_day)}, ${t.due_day}, ${actorName}, 'web', ${period}, true)
+                ${t.category}, ${dueFor(period, t.due_day)}, ${t.due_day}, ${actorName}, 'web', ${period}, true, ${t.entity})
         RETURNING id`;
       await tx`INSERT INTO task_events (task_id, actor, action, detail)
                VALUES (${row.id}, ${actorName}, 'created', ${`repeat from ${periodLabel(src.period)}`})`;

@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { importRows, parseSheet } from "./importer";
+import { runDataMigrations } from "./migrations";
 
 /**
  * The team's month-end close checklist, loaded automatically the first time the app runs
@@ -11,8 +12,8 @@ export const CHECKLIST_TSV = "#\tSection\tSchedule / Task\tOwner\tDue Date\tStat
 let seeding: Promise<void> | null = null;
 
 export function seedOnce() {
-  if (process.env.SEED_CHECKLIST === "false") return Promise.resolve();
-  if (!seeding) seeding = run().catch((e) => {
+  if (process.env.SEED_CHECKLIST === "false") return runDataMigrations();
+  if (!seeding) seeding = run().then(() => runDataMigrations()).catch((e) => {
     console.error("seed failed", e);
     seeding = null;
   });

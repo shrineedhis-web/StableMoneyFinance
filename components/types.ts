@@ -17,6 +17,7 @@ export type Task = {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  entity: string | null;
   period: string;
   recurring: boolean;
   due_day: number | null;

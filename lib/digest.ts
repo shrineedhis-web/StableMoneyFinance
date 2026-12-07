@@ -134,7 +134,7 @@ export async function buildDigest() {
     let used = head.length;
     let hidden = 0;
     for (const { t, f, shared } of g.tasks) {
-      let line = `${FLAG_ICON[f]} \`#${t.id}\` ${escape(t.title)}: ${whenText(t, f, base)}`;
+      let line = `${FLAG_ICON[f]} \`#${t.id}\` ${t.entity ? `[${escape(t.entity)}] ` : ""}${escape(t.title)}: ${whenText(t, f, base)}`;
       if (t.priority === "high") line += " · *High priority*";
       if (t.status === "in_progress") line += " · _In progress_";
       if (t.status === "blocked" && f !== "stuck") line += " · _Stuck_";
@@ -162,7 +162,7 @@ export async function buildDigest() {
           type: "mrkdwn",
           text: `✅ *Done in the last 24 hours (${doneRecently.length}):* ${doneRecently
             .slice(0, 15)
-            .map((t) => escape(t.title))
+            .map((t) => (t.entity ? `[${escape(t.entity)}] ` : "") + escape(t.title))
             .join(", ")}${doneRecently.length > 15 ? "…" : ""}`,
         },
       ],

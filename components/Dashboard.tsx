@@ -68,6 +68,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
   const [owner, setOwner] = useState("");
   const [section, setSection] = useState("");
   const [priority, setPriority] = useState("");
+  const [entity, setEntity] = useState("");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Task | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -128,6 +129,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
   }
 
   const people = useMemo(() => peopleList(members, tasks), [members, tasks]);
+  const entityOptions = useMemo(() => [...new Set(tasks.map((t) => t.entity).filter(Boolean) as string[])].sort(), [tasks]);
   const ownerOptions = useMemo(() => [...new Set(tasks.flatMap((t) => ownerNames(t)))].sort(), [tasks]);
   const isOverdue = (t: Task) => stateOf(t, today) === "overdue";
   const myFirst = me.name.trim().split(/\s+/)[0].toLowerCase();
@@ -141,7 +143,8 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
       (!owner || ownerNames(t).includes(owner)) &&
       (!section || t.category === section) &&
       (!priority || t.priority === priority) &&
-      (!search || `${t.title} ${t.notes ?? ""} ${t.owner_name ?? ""} #${t.id}`.toLowerCase().includes(search.toLowerCase()))
+      (!entity || t.entity === entity) &&
+      (!search || `${t.title} ${t.notes ?? ""} ${t.owner_name ?? ""} ${t.entity ?? ""} #${t.id}`.toLowerCase().includes(search.toLowerCase()))
   );
   const sb = base.filter(scopedFn);
   const counts = {
@@ -161,7 +164,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
         PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
         a.id - b.id
     );
-  const filtered = !!(owner || section || priority || search);
+  const filtered = !!(owner || section || priority || entity || search);
 
   function pick(kind: "owner" | "section", v: string) {
     if (kind === "owner") setOwner(v);
@@ -171,11 +174,12 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
   }
 
   function download() {
-    const head = ["#", "Section", "Schedule / Task", "Owner", "Due Date", "Priority", "Status", "Completed On", "Days Left", "Flag", "Reviewer", "Remarks"];
+    const head = ["#", "Entity", "Section", "Schedule / Task", "Owner", "Due Date", "Priority", "Status", "Completed On", "Days Left", "Flag", "Reviewer", "Remarks"];
     const lines = [...tasks]
       .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category) || a.id - b.id)
       .map((t) => [
         t.id,
+        t.entity ?? "",
         t.category,
         t.title,
         t.owner_name ?? "",
@@ -310,6 +314,12 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                 <option value="">Any section</option>
                 {categories.map((c) => <option key={c}>{c}</option>)}
               </select>
+              {entityOptions.length > 0 && (
+                <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Filter by entity">
+                  <option value="">Any entity</option>
+                  {entityOptions.map((x) => <option key={x}>{x}</option>)}
+                </select>
+              )}
               <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Filter by priority">
                 <option value="">Any priority</option>
                 <option value="high">High</option>
@@ -317,7 +327,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                 <option value="low">Low</option>
               </select>
               {(filtered || scope === "mine") && (
-                <button className="link" onClick={() => { setOwner(""); setSection(""); setPriority(""); setSearch(""); setScope("all"); }}>Clear filters</button>
+                <button className="link" onClick={() => { setOwner(""); setSection(""); setPriority(""); setEntity(""); setSearch(""); setScope("all"); }}>Clear filters</button>
               )}
             </div>
           )}
@@ -355,6 +365,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                       <tr>
                         <th className="c-id">#</th>
                         <th>Task</th>
+                        <th className="c-ent">Entity</th>
                         <th className="c-sec">Section</th>
                         <th className="c-owner">Owner</th>
                         <th className="c-due">Due</th>
@@ -375,6 +386,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
                               <button className="task-link" onClick={() => setForm(t)}>{t.title}</button>
                               {t.notes && <div className="row-remark">{t.notes.split("\n").pop()}</div>}
                             </td>
+                            <td className="c-ent">{t.entity ?? <span className="muted">None</span>}</td>
                             <td className="c-sec">{t.category}</td>
                             <td className="c-owner">{t.owner_name ? ownerNames(t).join(", ") : <span className="muted">No one</span>}</td>
                             <td className="c-due">{t.due_date ? sheetDate(t.due_date) : <span className="muted">None</span>}</td>
@@ -416,6 +428,7 @@ export default function Dashboard({ me, categories }: { me: Me; categories: stri
           task={form === "new" ? null : form}
           me={me}
           people={people}
+          entities={entityOptions}
           categories={categories}
           defaultSection={section || categories[0]}
           period={period}

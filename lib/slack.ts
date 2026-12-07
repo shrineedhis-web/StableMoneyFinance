@@ -121,7 +121,7 @@ export function dueText(t: Pick<Task, "due_date" | "status">, base = today()) {
 }
 
 export function taskLine(t: Task, base = today()) {
-  return `*#${t.id}* ${escape(t.title)}${t.priority === "high" && t.status !== "done" ? " · *High priority*" : ""} · ${who(t)} · ${dueText(t, base)}${
+  return `*#${t.id}* ${t.entity ? `[${escape(t.entity)}] ` : ""}${escape(t.title)}${t.priority === "high" && t.status !== "done" ? " · *High priority*" : ""} · ${who(t)} · ${dueText(t, base)}${
     t.category && t.category !== "Other" ? ` · _${t.category}_` : ""
   }`;
 }

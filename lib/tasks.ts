@@ -17,6 +17,7 @@ export type TaskInput = {
   recurring?: boolean;
   priority?: Priority;
   category?: string;
+  entity?: string | null;
   due_date?: string | null;
 };
 
@@ -49,6 +50,7 @@ function clean(input: TaskInput, partial: boolean): TaskInput {
     const c = CATEGORIES.find((x) => x.toLowerCase() === String(input.category).toLowerCase());
     out.category = c ?? "Other";
   }
+  if (input.entity !== undefined) out.entity = input.entity ? String(input.entity).trim().slice(0, 60) || null : null;
   if (input.due_date !== undefined) {
     if (input.due_date && !/^\d{4}-\d{2}-\d{2}$/.test(input.due_date)) throw new ValidationError("Due date must be YYYY-MM-DD");
     out.due_date = input.due_date || null;
@@ -108,13 +110,13 @@ export async function createTask(
   const sql = await db();
   const [t] = await sql<Task[]>`
     INSERT INTO tasks (title, notes, owner_id, owner_name, reviewer_id, reviewer_name, status, priority, category,
-                       due_date, created_by, source, completed_at, period, recurring, due_day)
+                       due_date, created_by, source, completed_at, period, recurring, due_day, entity)
     VALUES (${v.title!}, ${v.notes ?? null}, ${v.owner_id ?? null}, ${v.owner_name ?? null}, ${v.reviewer_id ?? null},
             ${v.reviewer_name ?? null}, ${v.status ?? "todo"}, ${v.priority ?? "medium"}, ${v.category ?? "Other"},
             ${v.due_date ?? null}, ${actor.name}, ${source === "import" ? "web" : source},
             ${v.status === "done" ? (input.completed_at ? input.completed_at : sql`now()`) : null},
             ${v.period ?? (await currentPeriod())}, ${v.recurring ?? true},
-            ${v.due_date ? Number(v.due_date.slice(8, 10)) : null})
+            ${v.due_date ? Number(v.due_date.slice(8, 10)) : null}, ${v.entity ?? null})
     RETURNING *`;
   await sql`INSERT INTO task_events (task_id, actor, action, detail) VALUES (${t.id}, ${actor.name}, 'created', ${source})`;
   if (opts.notify === false) return t;
@@ -151,6 +153,7 @@ export async function updateTask(id: number, input: TaskInput, actor: Actor, sou
       status = ${v.status ?? before.status},
       priority = ${v.priority ?? before.priority},
       category = ${v.category ?? before.category},
+      entity = ${v.entity !== undefined ? v.entity : before.entity},
       due_date = ${v.due_date !== undefined ? v.due_date : before.due_date},
       due_day = ${v.due_date !== undefined ? (v.due_date ? Number(v.due_date.slice(8, 10)) : null) : before.due_day},
       recurring = ${v.recurring !== undefined ? v.recurring : before.recurring},
@@ -179,6 +182,7 @@ export async function updateTask(id: number, input: TaskInput, actor: Actor, sou
     } else if (f === "title") detail = `"${before.title}" → "${t.title}"`;
     else if (f === "priority") detail = `${before.priority} → ${t.priority}`;
     else if (f === "category") detail = `${before.category} → ${t.category}`;
+    else if (f === "entity") detail = `${before.entity ?? "none"} → ${t.entity ?? "none"}`;
     else if (f === "notes") detail = "notes edited";
     else if (f === "recurring") detail = t.recurring ? "repeats monthly" : "doesn't repeat";
     await sql`INSERT INTO task_events (task_id, actor, action, detail)

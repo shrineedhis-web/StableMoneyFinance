@@ -360,3 +360,5 @@ select:focus, input:focus, textarea:focus { outline: none; border-color: var(--a
 .check-row small { font-weight: 400; color: var(--muted); font-size: 12.5px; }
 .card-repeat { width: 13px; height: 13px; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .card-oneoff { color: var(--muted); background: var(--sunken); padding: 0 6px; border-radius: 4px; }
+.card-ent { color: var(--accent-ink); background: var(--accent-soft); font-weight: 700; padding: 0 6px; border-radius: 4px; }
+.c-ent { width: 90px; font-weight: 600; }

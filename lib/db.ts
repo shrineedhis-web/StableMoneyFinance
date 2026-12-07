@@ -25,6 +25,8 @@ export type Task = {
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  /** Company / legal entity, e.g. "Alpha", "Finserv", "Broking". */
+  entity: string | null;
   /** Which month's close this task belongs to, "YYYY-MM" (the November close is worked in December). */
   period: string;
   /** Copy this task into next month's close. */
@@ -91,6 +93,7 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reviewer_name TEXT;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS period TEXT;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS recurring BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS due_day INTEGER;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS entity TEXT;
 -- tasks created before periods existed belong to the close of the month before they were created
 UPDATE tasks SET period = to_char(created_at - interval '1 month', 'YYYY-MM') WHERE period IS NULL;
 UPDATE tasks SET due_day = EXTRACT(DAY FROM due_date)::int WHERE due_day IS NULL AND due_date IS NOT NULL;

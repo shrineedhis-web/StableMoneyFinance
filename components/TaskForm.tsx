@@ -80,6 +80,7 @@ export default function TaskForm({
   task,
   me,
   people,
+  entities = [],
   categories,
   defaultSection,
   period,
@@ -90,6 +91,7 @@ export default function TaskForm({
   task: Task | null; // null = add a new task
   me: Me;
   people: Person[];
+  entities?: string[];
   categories: string[];
   defaultSection: string;
   period?: string;
@@ -100,6 +102,7 @@ export default function TaskForm({
   const [f, setF] = useState({
     title: task?.title ?? "",
     category: task?.category ?? defaultSection,
+    entity: task?.entity ?? "",
     owner_id: task ? task.owner_id ?? "" : me.slackId ?? "",
     owner_name: task ? task.owner_name ?? "" : me.name,
     due_date: task?.due_date ?? "",
@@ -141,6 +144,7 @@ export default function TaskForm({
     const full: Record<string, unknown> = {
       title: f.title,
       category: f.category,
+      entity: f.entity.trim() || null,
       owner_id: f.owner_id || null,
       owner_name: f.owner_name || null,
       due_date: f.due_date || null,
@@ -185,6 +189,7 @@ export default function TaskForm({
     if (h.action === "due_date") return `changed due date to ${to}${via}`;
     if (h.action === "notes") return `updated remarks${via}`;
     if (h.action === "recurring") return `${d.startsWith("repeats") ? "set it to repeat monthly" : "stopped it repeating"}${via}`;
+    if (h.action === "entity") return `set entity to ${to}${via}`;
     if (h.action === "priority") return `set priority to ${cap(to)}${via}`;
     return `changed ${h.action.replace("_", " ")}${via}`;
   };
@@ -255,7 +260,13 @@ export default function TaskForm({
         <div className="row2">
           <PersonSelect label="Reviewer" disabled={!can("reviewer")} people={people} id={f.reviewer_id} name={f.reviewer_name} empty="No reviewer"
             onChange={(id, name) => setF({ ...f, reviewer_id: id, reviewer_name: name })} />
-          <span />
+          <label className="field">
+            <span>Entity</span>
+            <input list="entity-options" disabled={!can("entity")} value={f.entity} onChange={(e) => setF({ ...f, entity: e.target.value })} placeholder="e.g. Alpha" />
+            <datalist id="entity-options">
+              {entities.map((x) => <option key={x} value={x} />)}
+            </datalist>
+          </label>
         </div>
 
         <label className="check-row">

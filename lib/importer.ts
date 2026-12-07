@@ -15,6 +15,7 @@ export type ImportRow = {
   priority: Priority;
   completed_at: string | null;
   notes: string | null;
+  entity: string | null;
 };
 
 const MONTHS: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -78,6 +79,7 @@ export function parseSheet(text: string): { rows: ImportRow[]; warnings: string[
     completed: column(headers, /completed|done on|closed on/),
     reviewer: column(headers, /review/),
     notes: column(headers, /remark|note|comment/),
+    entity: column(headers, /^entity|company|legal entity/),
   };
   if (col.title < 0) return { rows: [], warnings: [], error: "Couldn't find a “Task” column in the header row." };
 
@@ -118,6 +120,7 @@ export function parseSheet(text: string): { rows: ImportRow[]; warnings: string[
       priority: priority ?? "medium",
       completed_at: st === "done" && completed && completed !== "invalid" ? `${completed}T12:00:00Z` : null,
       notes: get(col.notes) || null,
+      entity: get(col.entity) || null,
     });
   });
   if (completedButNotDone.length)
@@ -154,7 +157,7 @@ export async function importRows(rows: ImportRow[], actor: Actor, opts: { announ
   for (const r of rows) {
     // skip exact duplicates that are still open, so pasting twice is harmless
     const [dupe] = await sql`
-      SELECT id FROM tasks WHERE lower(title) = lower(${r.title}) AND category = ${r.category}
+      SELECT id FROM tasks WHERE lower(title) = lower(${r.title}) AND category = ${r.category} AND entity IS NOT DISTINCT FROM ${r.entity}
         AND due_date IS NOT DISTINCT FROM ${r.due_date}::date AND status <> 'done'
         ${opts.period ? sql`AND period = ${opts.period}` : sql``}`;
     if (dupe) {
@@ -175,6 +178,7 @@ export async function importRows(rows: ImportRow[], actor: Actor, opts: { announ
         completed_at: r.completed_at,
         ...(opts.period ? { period: opts.period } : {}),
         notes: r.notes,
+        entity: r.entity,
       },
       actor,
       "import",

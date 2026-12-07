@@ -112,6 +112,7 @@ export default function BoardView({
                   >
                     <button className="card-open" onClick={() => onOpen(t)} aria-label={`Open ${t.title}`}>
                       <span className="card-top">
+                        {t.entity && <span className="card-ent">{t.entity}</span>}
                         <span className="card-sec">{t.category}</span>
                         {t.priority === "high" && t.status !== "done" && <span className="card-pri">High</span>}
                         {!t.recurring && <span className="card-oneoff" title="Doesn't repeat next month">One-off</span>}
